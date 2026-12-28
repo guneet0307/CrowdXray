@@ -23,8 +23,16 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime
+import os
 import re
 from typing import Any
+
+_TRUTHY_ENV_VALUES = frozenset({"1", "true", "yes", "on"})
+
+
+def is_semantic_similarity_disabled() -> bool:
+    """Return True when semantic model loading is disabled via environment variable."""
+    return os.getenv("DISABLE_SEMANTIC_SIMILARITY", "").strip().lower() in _TRUTHY_ENV_VALUES
 
 # Default scoring weights and category caps (sum of *_max = 100 points).
 DEFAULT_WEIGHTS: dict[str, float] = {
@@ -925,11 +933,29 @@ def run_full_assessment(
         thresholds=thresholds,
     )
 
-    # Semantic similarity
-    semantic = {"status": "skipped", "message_count": len(messages),
-                "match_count": 0, "matches": []}
-    if len(messages) > 300:
-        semantic["reason"] = "Limited to 300 messages per assessment."
+    # Semantic similarity (optional in lightweight free-tier deployments)
+    semantic: dict[str, Any] = {
+        "status": "skipped",
+        "available": False,
+        "message_count": len(messages),
+        "match_count": 0,
+        "matches": [],
+    }
+    if is_semantic_similarity_disabled():
+        semantic.update(
+            status="unavailable",
+            available=False,
+            reason=(
+                "Semantic paraphrase similarity is disabled in lightweight deployment "
+                "mode to stay within free-tier memory limits. Rule-based duplicate "
+                "and near-duplicate detection still ran."
+            ),
+        )
+    elif len(messages) > 300:
+        semantic.update(
+            available=True,
+            reason="Limited to 300 messages per assessment.",
+        )
     else:
         try:
             from semantic_similarity import find_semantically_similar_messages
@@ -937,9 +963,28 @@ def run_full_assessment(
             matches = find_semantically_similar_messages(
                 messages, threshold=similarity_threshold, min_words=1
             )
-            semantic.update(status="analyzed", match_count=len(matches), matches=matches)
+            semantic.update(
+                status="analyzed",
+                available=True,
+                match_count=len(matches),
+                matches=matches,
+            )
+        except ImportError as exc:
+            semantic.update(
+                status="unavailable",
+                available=False,
+                reason=(
+                    "Semantic similarity dependencies are not installed in this "
+                    "deployment. Rule-based duplicate and near-duplicate detection still ran."
+                ),
+                error=str(exc),
+            )
         except Exception as exc:
-            semantic.update(status="failed", error=str(exc))
+            semantic.update(
+                status="failed",
+                available=False,
+                error=str(exc),
+            )
 
     # ML classification
     try:

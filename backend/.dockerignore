@@ -1,0 +1,11 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+tests/
+.env
+.env.*
+*.bak
+*.tmp
+risk_scoring_backup.py

@@ -40,6 +40,9 @@ export interface BackendAnalysisResponse {
   }>;
   semantic_analysis?: {
     status?: string;
+    available?: boolean;
+    reason?: string;
+    error?: string;
     match_count?: number;
     matches?: unknown[];
   };

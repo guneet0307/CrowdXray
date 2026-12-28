@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 import re
 from functools import lru_cache
 from typing import Any, Protocol, Sequence
@@ -73,6 +74,11 @@ def cosine_similarity(
 
 @lru_cache(maxsize=2)
 def _load_encoder(model_name: str) -> Encoder:
+    if os.getenv("DISABLE_SEMANTIC_SIMILARITY", "").strip().lower() in {"1", "true", "yes", "on"}:
+        raise RuntimeError(
+            "Semantic similarity is disabled in lightweight deployment mode "
+            "(DISABLE_SEMANTIC_SIMILARITY)."
+        )
     try:
         from sentence_transformers import SentenceTransformer
     except ModuleNotFoundError as exc:

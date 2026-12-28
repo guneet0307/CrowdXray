@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import importlib.util
+import shutil
 from typing import Any
 
 from PIL import Image
@@ -13,6 +15,14 @@ class ScreenshotOCRError(RuntimeError):
 
 class TesseractMissingError(ScreenshotOCRError):
     pass
+
+
+def is_ocr_available() -> bool:
+    """Return True if both pytesseract and the tesseract binary are available."""
+    return (
+        importlib.util.find_spec("pytesseract") is not None
+        and shutil.which("tesseract") is not None
+    )
 
 
 def extract_screenshot_text(image: Image.Image) -> dict[str, Any]:
@@ -29,8 +39,8 @@ def extract_screenshot_text(image: Image.Image) -> dict[str, Any]:
         text = pytesseract.image_to_string(image)
     except TesseractNotFoundError as exc:
         raise TesseractMissingError(
-            "Tesseract executable was not found. Install Tesseract OCR for "
-            "Windows and ensure tesseract.exe is on PATH or configured."
+            "Tesseract executable was not found. Install Tesseract OCR and ensure "
+            "the tesseract binary is on PATH or configured."
         ) from exc
     except Exception as exc:
         raise ScreenshotOCRError(f"Tesseract OCR failed: {exc}") from exc
@@ -47,8 +57,8 @@ def extract_screenshot_text(image: Image.Image) -> dict[str, Any]:
                 confidences.append(confidence)
     except TesseractNotFoundError as exc:
         raise TesseractMissingError(
-            "Tesseract executable was not found. Install Tesseract OCR for "
-            "Windows and ensure tesseract.exe is on PATH or configured."
+            "Tesseract executable was not found. Install Tesseract OCR and ensure "
+            "the tesseract binary is on PATH or configured."
         ) from exc
     except Exception:
         # Text OCR succeeded, but confidence data is optional.

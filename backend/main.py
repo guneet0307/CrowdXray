@@ -15,8 +15,9 @@ Privacy & safety:
 """
 
 from __future__ import annotations
-import os
+import importlib.util
 import io
+import os
 
 from dataclasses import asdict
 import logging
@@ -37,7 +38,11 @@ from chat_parser import parse_chat_text, mask_phone_numbers
 from telegram_parser import parse_telegram_json
 from telegram_html_parser import parse_telegram_html
 from link_checker import TRUSTED_DOMAINS, _parse_url_parts, extract_urls
-from risk_scoring import assess_risk, run_full_assessment
+from risk_scoring import (
+    assess_risk,
+    is_semantic_similarity_disabled,
+    run_full_assessment,
+)
 from text_analyzer import analyze_pasted_text
 from claim_checker import check_claims
 from link_checker import check_links
@@ -48,6 +53,7 @@ from screenshot_analyzer import (
     ScreenshotOCRError,
     TesseractMissingError,
     extract_screenshot_text,
+    is_ocr_available,
 )
 
 logger = logging.getLogger(__name__)
@@ -110,8 +116,48 @@ CORS_ALLOWED_ORIGINS = [
             "http://localhost:4173,http://127.0.0.1:4173"
         ),
     ).split(",")
-    if origin.strip()
+    if origin.strip() and origin.strip() != "*"
 ]
+
+if not CORS_ALLOWED_ORIGINS:
+    logger.warning(
+        "CORS_ALLOWED_ORIGINS contains no valid explicit origins; "
+        "wildcard '*' is rejected when allow_credentials=True."
+    )
+
+
+def _get_runtime_capabilities() -> dict[str, Any]:
+    """Report optional feature availability without importing heavy libraries."""
+    semantic_disabled = is_semantic_similarity_disabled()
+    semantic_installed = (
+        not semantic_disabled
+        and importlib.util.find_spec("sentence_transformers") is not None
+    )
+    if semantic_disabled:
+        semantic_reason = "Disabled in lightweight deployment mode (DISABLE_SEMANTIC_SIMILARITY)."
+    elif not semantic_installed:
+        semantic_reason = "sentence-transformers is not installed in this deployment."
+    else:
+        semantic_reason = None
+
+    ocr_available = is_ocr_available()
+    ocr_reason = (
+        None
+        if ocr_available
+        else "Tesseract OCR executable or pytesseract is unavailable in this environment."
+    )
+
+    return {
+        "mode": "lightweight" if semantic_disabled or not semantic_installed else "full",
+        "semantic_similarity": {
+            "available": semantic_installed,
+            "reason": semantic_reason,
+        },
+        "screenshot_ocr": {
+            "available": ocr_available,
+            "reason": ocr_reason,
+        },
+    }
 
 app.add_middleware(
     CORSMiddleware,
@@ -303,9 +349,12 @@ def root() -> dict[str, Any]:
 
 
 @app.get("/health")
-def health_check() -> dict[str, str]:
-    """Return the health status of the API."""
-    return {"status": "healthy"}
+def health_check() -> dict[str, Any]:
+    """Return the health status and optional feature availability of the API."""
+    return {
+        "status": "healthy",
+        "capabilities": _get_runtime_capabilities(),
+    }
 
 
 def _text_analysis_response(
@@ -491,7 +540,10 @@ async def analyze_screenshot(file: UploadFile = File(...)) -> dict[str, Any]:
         except TesseractMissingError as exc:
             raise HTTPException(
                 status_code=503,
-                detail=f"{exc} Install Tesseract OCR for Windows and configure pytesseract.",
+                detail=(
+                    f"{exc} Screenshot OCR is unavailable in this environment. "
+                    "Install Tesseract OCR and ensure the tesseract executable is on PATH."
+                ),
             ) from exc
         except ScreenshotOCRError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc

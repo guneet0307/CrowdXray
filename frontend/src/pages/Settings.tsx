@@ -3,16 +3,30 @@ import { Info, Database, Server, RefreshCw } from 'lucide-react';
 import PageHeader from '@/components/navigation/PageHeader';
 import { isBackendConfigured, API_BASE_URL } from '@/services/api';
 
+interface BackendCapabilities {
+  mode?: string;
+  semantic_similarity?: {
+    available?: boolean;
+    reason?: string | null;
+  };
+  screenshot_ocr?: {
+    available?: boolean;
+    reason?: string | null;
+  };
+}
+
 export default function Settings() {
   const configured = isBackendConfigured();
   const [connection, setConnection] = useState<'idle' | 'loading' | 'connected' | 'failed'>('idle');
   const [connectionDetail, setConnectionDetail] = useState('');
+  const [capabilities, setCapabilities] = useState<BackendCapabilities | null>(null);
   const healthUrl = configured ? `${API_BASE_URL.replace(/\/$/, '')}/health` : '';
 
   const checkConnection = useCallback(async () => {
     if (!configured) {
       setConnection('failed');
       setConnectionDetail('Backend URL is not configured.');
+      setCapabilities(null);
       return;
     }
     setConnection('loading');
@@ -22,11 +36,13 @@ export default function Settings() {
     try {
       const response = await fetch(healthUrl, { signal: controller.signal });
       if (!response.ok) throw new Error(`Health endpoint returned HTTP ${response.status}.`);
-      const payload = await response.json() as { status?: string };
+      const payload = await response.json() as { status?: string; capabilities?: BackendCapabilities };
       if (payload.status !== 'healthy') throw new Error('Health endpoint returned an unexpected response.');
+      setCapabilities(payload.capabilities ?? null);
       setConnection('connected');
       setConnectionDetail('Health endpoint responded successfully.');
     } catch (error) {
+      setCapabilities(null);
       setConnection('failed');
       setConnectionDetail(error instanceof Error ? error.message : 'Backend health check failed.');
     } finally {
@@ -72,6 +88,22 @@ export default function Settings() {
               <dt className="text-slate-400">Live connection check</dt>
               <dd className="text-xs text-slate-300">{healthUrl || 'No endpoint configured'}</dd>
             </div>
+            {capabilities && (
+              <>
+                <div className="flex items-center justify-between rounded-lg border border-navy-700 bg-navy-850/70 px-3 py-2.5">
+                  <dt className="text-slate-400">Semantic similarity</dt>
+                  <dd className={`text-xs font-medium ${capabilities.semantic_similarity?.available ? 'text-success-300' : 'text-warning-400'}`}>
+                    {capabilities.semantic_similarity?.available ? 'Enabled' : 'Unavailable (lightweight mode)'}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between rounded-lg border border-navy-700 bg-navy-850/70 px-3 py-2.5">
+                  <dt className="text-slate-400">Screenshot OCR</dt>
+                  <dd className={`text-xs font-medium ${capabilities.screenshot_ocr?.available ? 'text-success-300' : 'text-warning-400'}`}>
+                    {capabilities.screenshot_ocr?.available ? 'Available' : 'Unavailable'}
+                  </dd>
+                </div>
+              </>
+            )}
           </dl>
           <button onClick={() => void checkConnection()} disabled={connection === 'loading' || !configured} className="btn-primary mt-4">
             <RefreshCw className={`h-4 w-4 ${connection === 'loading' ? 'animate-spin' : ''}`} /> Check Connection
