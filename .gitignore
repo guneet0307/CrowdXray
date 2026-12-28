@@ -1,0 +1,23 @@
+node_modules/
+__pycache__/
+.pytest_cache/
+data_env/
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+dist/
+build/
+*.pyc
+
+# Dataset files excluded from public repository
+data/raw/
+data/processed/*.csv
+!data/processed/message_classifier_annotations_template.csv
+
+# Allow selected documentation files inside processed data
+!data/processed/
+data/processed/*
+!data/processed/cleaning_report.json
+!data/processed/message_classifier_annotations_template.csv
