@@ -25,9 +25,8 @@ export default function Landing() {
     <div>
       {/* Hero */}
       <section className="bg-hero-grid">
-        <div className="mx-auto max-w-7xl px-4 pb-20 pt-16 text-center sm:px-6 sm:pt-24 lg:pb-28">
-          <span className="mock-banner mx-auto">Demonstration build · synthetic data</span>
-          <h1 className="mx-auto mt-6 max-w-4xl text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
+        <div className="mx-auto max-w-7xl px-4 pb-20 pt-16 text-center sm:px-6 sm:pt-24 lg:pb-24">
+          <h1 className="mx-auto max-w-4xl text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
             See Beyond the Messages.{' '}
             <span className="bg-gradient-to-r from-primary-400 via-electric to-accent-400 bg-clip-text text-transparent">
               Detect the Patterns.
@@ -44,30 +43,6 @@ export default function Landing() {
             <a href="#features" className="btn-ghost px-6 py-3 text-base">
               Explore Features <ArrowRight className="h-4 w-4" />
             </a>
-          </div>
-
-          {/* Dashboard preview strip */}
-          <div className="card mx-auto mt-16 max-w-4xl p-6 text-left sm:p-8">
-            <div className="flex items-center justify-between border-b border-navy-700/60 pb-4">
-              <div className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full bg-danger-400/70" />
-                <span className="h-2.5 w-2.5 rounded-full bg-warning-400/70" />
-                <span className="h-2.5 w-2.5 rounded-full bg-success-500/70" />
-              </div>
-              <span className="font-mono text-xs text-slate-500">crowd-signal / overview</span>
-            </div>
-            <div className="mt-6 grid gap-4 sm:grid-cols-3">
-              {[
-                { k: 'Similar promotional messages', v: '34', tone: 'text-danger-300' },
-                { k: 'Activity bursts detected', v: '2', tone: 'text-warning-400' },
-                { k: 'Recurring investment claims', v: '4', tone: 'text-primary-300' },
-              ].map((s) => (
-                <div key={s.k} className="rounded-xl border border-navy-700/70 bg-navy-850/70 p-4">
-                  <p className="text-xs uppercase tracking-wider text-slate-500">{s.k}</p>
-                  <p className={`mt-1 font-display text-3xl font-semibold ${s.tone}`}>{s.v}</p>
-                </div>
-              ))}
-            </div>
           </div>
         </div>
       </section>
@@ -168,7 +143,7 @@ export default function Landing() {
         <div className="mx-auto max-w-3xl px-4 text-center sm:px-6">
           <Shield className="mx-auto h-10 w-10 text-primary-400" />
           <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Ready to look closer?</h2>
-          <p className="mt-3 text-slate-400">Open the investigation workspace and explore the full demonstration with synthetic data.</p>
+          <p className="mt-3 text-slate-400">Open the investigation workspace to analyse chat exports, screenshots, URLs, or pasted text.</p>
           <Link to="/investigation" className="btn-primary mt-7 px-6 py-3 text-base">
             <Radar className="h-5 w-5" /> Start Investigation
           </Link>
