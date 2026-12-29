@@ -10,7 +10,6 @@ import { useInvestigation } from '@/context/InvestigationContext';
 import { deriveInvestigationMetrics } from '@/utils/investigationMetrics';
 import { isBackendAnalysisResponse } from '@/types/investigation';
 import { getProvenanceBadgeClass, getProvenanceLabel } from '@/utils/provenance';
-import RiskBreakdown from '@/components/dashboard/RiskBreakdown';
 import OverallRiskIndicatorCard from '@/components/dashboard/OverallRiskIndicatorCard';
 import RecentFindings from '@/components/dashboard/RecentFindings';
 
@@ -74,7 +73,7 @@ export default function Dashboard() {
             <MetricCard label="URL Indicators" value={metrics.urlIndicators ?? 'Unavailable'} icon={Link2} hint={metrics.urlIndicators === null ? 'Unavailable: URL records were not included.' : 'URL records in this result'} tone="danger" />
           </div>
 
-          <div className="mt-6 grid gap-5 md:grid-cols-2">
+          <div className="mt-6 space-y-5">
             {backendResult ? (
               <OverallRiskIndicatorCard
                 score={Number(investigation.overall_score)}
@@ -93,12 +92,7 @@ export default function Dashboard() {
             ) : (
               <UnavailableCard title="Overall Risk Indicator" message="Unavailable: the selected result does not include an overall risk score or level." />
             )}
-            {backendResult ? (
-              <RiskBreakdown distribution={metrics.riskDistribution} />
-            ) : (
-              <UnavailableCard title="Risk Distribution" message="Demo distribution is available only through the selected synthetic investigation." />
-            )}
-            <div className="card card-pad md:col-span-2">
+            <div className="card card-pad">
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="text-base font-semibold">Message Distribution</h2>
                 {demoMode && <span className="mock-banner">Synthetic</span>}
