@@ -1,4 +1,4 @@
-# Investment Group Forensics
+# CrowdXray
 
 ### Detecting suspicious investment promotion and coordinated activity in online investment groups.
 
