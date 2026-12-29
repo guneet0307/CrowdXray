@@ -90,19 +90,6 @@ export default function CrowdSignals() {
             <h2 id="cs-similar" className="mb-3 flex items-center gap-2 text-lg font-semibold">
               <Megaphone className="h-5 w-5 text-primary-300" /> Similar promotional messages
             </h2>
-            {backendResult && investigation && isBackendAnalysisResponse(investigation) &&
-              investigation.semantic_analysis?.status &&
-              investigation.semantic_analysis.status !== 'analyzed' && (
-              <div
-                role="note"
-                className="mb-3 rounded-xl border border-warning-400/30 bg-warning-400/10 px-4 py-3 text-xs leading-relaxed text-warning-400"
-              >
-                <strong>Semantic paraphrase matching {investigation.semantic_analysis.status === 'failed' ? 'failed' : 'unavailable'}:</strong>{' '}
-                {investigation.semantic_analysis.reason
-                  ?? investigation.semantic_analysis.error
-                  ?? 'Rule-based duplicate and near-duplicate detection still ran; no semantic matches were generated.'}
-              </div>
-            )}
             {similarityGroups.length === 0 ? <p className="card card-pad text-sm text-slate-400">No similar promotional message groups are available.</p> : <div className="grid gap-4 lg:grid-cols-2">
               {similarityGroups.map((g) => {
                 return (

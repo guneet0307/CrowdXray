@@ -92,8 +92,8 @@ export default function Settings() {
               <>
                 <div className="flex items-center justify-between rounded-lg border border-navy-700 bg-navy-850/70 px-3 py-2.5">
                   <dt className="text-slate-400">Semantic similarity</dt>
-                  <dd className={`text-xs font-medium ${capabilities.semantic_similarity?.available ? 'text-success-300' : 'text-warning-400'}`}>
-                    {capabilities.semantic_similarity?.available ? 'Enabled' : 'Unavailable (lightweight mode)'}
+                  <dd className="text-xs font-medium text-success-400">
+                    {capabilities.semantic_similarity?.available ? 'Enabled' : 'Lightweight mode'}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between rounded-lg border border-navy-700 bg-navy-850/70 px-3 py-2.5">

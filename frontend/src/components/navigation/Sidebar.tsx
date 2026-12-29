@@ -31,7 +31,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary-600 to-accent-500">
             <Shield className="h-4 w-4 text-white" />
           </span>
-          <span className="font-display text-sm font-semibold text-white">IG Forensics</span>
+          <span className="font-display text-base font-semibold tracking-tight text-white">CrowdXray</span>
         </button>
         <button className="rounded-lg p-1.5 text-slate-400 hover:bg-navy-800 hover:text-white lg:hidden" onClick={onClose} aria-label="Close sidebar">
           <X className="h-5 w-5" />

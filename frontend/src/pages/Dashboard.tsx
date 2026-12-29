@@ -113,7 +113,7 @@ export default function Dashboard() {
               <h2 className="text-base font-semibold">Message Activity</h2>
               <p className="mb-3 text-xs text-slate-500">Messages per hour, grouped by UTC timestamp.</p>
               {metrics.messageActivity?.length ? (
-                <div className="mt-4 h-[260px] w-full overflow-hidden" role="img" aria-label="Message activity chart">
+                <div className="mt-4 h-[280px] w-full min-w-0" aria-label="Message activity chart">
                   <ActivityChart data={metrics.messageActivity} />
                 </div>
               ) : <p className="py-10 text-center text-sm text-slate-400">Unavailable: no usable backend message timestamps are available for this chart.</p>}

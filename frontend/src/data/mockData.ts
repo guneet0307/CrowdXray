@@ -528,6 +528,6 @@ export const replayStats = {
 
 export const investigationMeta = {
   id: 'INV-2026-0017',
-  name: 'Investment Group Forensics \u2014 Demo Case',
+  name: 'CrowdXray \u2014 Demo Case',
   generatedAt: iso(23, 9, 0),
 };

@@ -15,12 +15,12 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-navy-700/60 bg-navy-950/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-        <Link to="/" className="flex items-center gap-2.5" aria-label="Investment Group Forensics home">
+        <Link to="/" className="flex items-center gap-2.5" aria-label="CrowdXray home">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary-600 to-accent-500 shadow-glow">
             <Shield className="h-5 w-5 text-white" />
           </span>
           <span className="font-display text-base font-semibold tracking-tight text-white sm:text-lg">
-            Investment Group <span className="text-primary-400">Forensics</span>
+            Crowd<span className="text-primary-400">Xray</span>
           </span>
         </Link>
 

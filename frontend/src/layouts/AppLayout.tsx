@@ -19,9 +19,9 @@ export default function AppLayout() {
           <button className="btn-ghost px-3 py-2" onClick={() => setSidebarOpen(true)} aria-label="Open navigation menu">
             <Menu className="h-5 w-5" />
           </button>
-          <span className="font-display text-sm font-semibold text-white">IG Forensics</span>
+          <span className="font-display text-base font-semibold tracking-tight text-white">CrowdXray</span>
         </header>
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+        <main className="min-w-0 flex-1 overflow-x-hidden p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>
         <footer className="border-t border-navy-700/60 px-6 py-4 text-center text-xs text-slate-500">

@@ -77,7 +77,7 @@ function generateBackendPdf(response: BackendAnalysisResponse) {
     y += gap;
   };
 
-  line('Investment Group Forensics', 18, 'bold', 2);
+  line('CrowdXray', 18, 'bold', 2);
   line('Backend analysis result — generated from the selected response', 11, 'normal', 14);
   line(`Filename: ${response.filename}`, 10, 'bold');
   line(`Platform: ${response.platform}`, 10);
@@ -230,7 +230,7 @@ export default function Report() {
       y += gap;
     };
 
-    line('Investment Group Forensics', 18, 'bold', '#312e81', 2);
+    line('CrowdXray', 18, 'bold', '#312e81', 2);
     line('Synthetic demonstration report for the selected demo investigation', 11, 'normal', '#475569', 14);
 
     line(`Sample case ID: ${caseId}`, 10, 'bold');

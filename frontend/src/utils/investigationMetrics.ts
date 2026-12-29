@@ -220,6 +220,37 @@ function deriveBackendDashboardData(result: Extract<InvestigationResult, { filen
   return { categoryCounts, recentFindings, riskDistribution };
 }
 
+const ONE_HOUR_MS = 3_600_000;
+const MAX_HOURLY_GAP_FILL_BUCKETS = 168; // Up to 7 days of continuous hourly buckets.
+
+function parseUtcTimestamp(value: string): number | null {
+  if (!value) return null;
+  const normalized = normalizeEvidenceTimestamp(value);
+  const parsed = Date.parse(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function buildHourlySeries(
+  activityByHour: Map<number, { total: number; promo: number }>,
+  fillMissingHours: boolean,
+): Array<[number, { total: number; promo: number }]> {
+  const sorted = Array.from(activityByHour.entries()).sort(([a], [b]) => a - b);
+  if (!fillMissingHours || sorted.length <= 1) return sorted;
+
+  const firstHour = sorted[0][0];
+  const lastHour = sorted[sorted.length - 1][0];
+  const spanHours = Math.round((lastHour - firstHour) / ONE_HOUR_MS) + 1;
+  if (!Number.isFinite(spanHours) || spanHours <= 1 || spanHours > MAX_HOURLY_GAP_FILL_BUCKETS) {
+    return sorted;
+  }
+
+  const filled: Array<[number, { total: number; promo: number }]> = [];
+  for (let hour = firstHour; hour <= lastHour; hour += ONE_HOUR_MS) {
+    filled.push([hour, activityByHour.get(hour) ?? { total: 0, promo: 0 }]);
+  }
+  return filled;
+}
+
 function formatHour(timestamp: number): string {
   const date = new Date(timestamp);
   return `${String(date.getUTCDate()).padStart(2, '0')} ${date.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })} ${String(date.getUTCHours()).padStart(2, '0')}:00 UTC`;
@@ -233,9 +264,9 @@ export function deriveInvestigationMetrics(result: InvestigationResult): Investi
       const activityByHour = new Map<number, { total: number; promo: number }>();
       const distributionBySender = new Map<string, MessageDistributionPoint>();
       normalized.messages.forEach((message) => {
-        const timestamp = new Date(message.timestamp).getTime();
-        if (Number.isFinite(timestamp)) {
-          const hour = Math.floor(timestamp / 3_600_000) * 3_600_000;
+        const timestamp = parseUtcTimestamp(message.timestamp);
+        if (timestamp !== null) {
+          const hour = Math.floor(timestamp / ONE_HOUR_MS) * ONE_HOUR_MS;
           const activity = activityByHour.get(hour) ?? { total: 0, promo: 0 };
           activity.total += 1;
           if (message.category === 'promotional') activity.promo += 1;
@@ -246,7 +277,8 @@ export function deriveInvestigationMetrics(result: InvestigationResult): Investi
         else if (message.category === 'normal') senderData.normal += 1;
         distributionBySender.set(message.sender, senderData);
       });
-      const sortedActivity = Array.from(activityByHour.entries()).sort(([a], [b]) => a - b);
+      const filledActivity = buildHourlySeries(activityByHour, true);
+      const sparseActivity = buildHourlySeries(activityByHour, false);
       return {
         totalMessages: result.total_messages,
         similarPromotionalMessages: normalized.similarityGroups.length,
@@ -254,11 +286,11 @@ export function deriveInvestigationMetrics(result: InvestigationResult): Investi
         recurringClaims: normalized.claims.length,
         urlIndicators: normalized.urls.length,
         messageDistribution: normalized.messages.length ? Array.from(distributionBySender.values()) : null,
-        messageActivity: sortedActivity.length
-          ? sortedActivity.map(([hour, counts]) => ({ timestamp: hour, hour: formatHour(hour), count: counts.total }))
+        messageActivity: filledActivity.length
+          ? filledActivity.map(([hour, counts]) => ({ timestamp: hour, hour: formatHour(hour), count: counts.total }))
           : null,
-        promotionalActivity: sortedActivity.length
-          ? sortedActivity.map(([hour, counts]) => ({ timestamp: hour, hour: formatHour(hour), promo: counts.promo, total: counts.total }))
+        promotionalActivity: sparseActivity.length
+          ? sparseActivity.map(([hour, counts]) => ({ timestamp: hour, hour: formatHour(hour), promo: counts.promo, total: counts.total }))
           : null,
         ...dashboardData,
         hasData: normalized.messages.length > 0 || normalized.similarityGroups.length > 0 || normalized.claims.length > 0 || normalized.bursts.length > 0 || normalized.urls.length > 0,
@@ -283,10 +315,10 @@ export function deriveInvestigationMetrics(result: InvestigationResult): Investi
   const distributionBySender = new Map<string, MessageDistributionPoint>();
 
   messages?.forEach((message) => {
-    const timestamp = new Date(message.timestamp).getTime();
-    if (!Number.isFinite(timestamp)) return;
+    const timestamp = parseUtcTimestamp(message.timestamp);
+    if (timestamp === null) return;
 
-    const hour = Math.floor(timestamp / 3_600_000) * 3_600_000;
+    const hour = Math.floor(timestamp / ONE_HOUR_MS) * ONE_HOUR_MS;
     const activity = activityByHour.get(hour) ?? { total: 0, promo: 0 };
     activity.total += 1;
     // Promotional activity includes only messages explicitly categorized as promotional.
@@ -304,7 +336,8 @@ export function deriveInvestigationMetrics(result: InvestigationResult): Investi
     distributionBySender.set(message.sender, senderData);
   });
 
-  const sortedActivity = Array.from(activityByHour.entries()).sort(([a], [b]) => a - b);
+  const filledActivity = buildHourlySeries(activityByHour, true);
+  const sparseActivity = buildHourlySeries(activityByHour, false);
 
   return {
     totalMessages: messages?.length ?? null,
@@ -313,11 +346,11 @@ export function deriveInvestigationMetrics(result: InvestigationResult): Investi
     recurringClaims: result.claims?.length ?? null,
     urlIndicators: result.urls?.length ?? null,
     messageDistribution: messages?.length ? Array.from(distributionBySender.values()) : null,
-    messageActivity: sortedActivity.length
-      ? sortedActivity.map(([hour, counts]) => ({ timestamp: hour, hour: formatHour(hour), count: counts.total }))
+    messageActivity: filledActivity.length
+      ? filledActivity.map(([hour, counts]) => ({ timestamp: hour, hour: formatHour(hour), count: counts.total }))
       : null,
-    promotionalActivity: sortedActivity.length
-      ? sortedActivity.map(([hour, counts]) => ({ timestamp: hour, hour: formatHour(hour), promo: counts.promo, total: counts.total }))
+    promotionalActivity: sparseActivity.length
+      ? sparseActivity.map(([hour, counts]) => ({ timestamp: hour, hour: formatHour(hour), promo: counts.promo, total: counts.total }))
       : null,
     categoryCounts: [],
     recentFindings: [],

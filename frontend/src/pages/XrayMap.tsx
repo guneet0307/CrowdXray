@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Background, Controls, MarkerType, ReactFlow, type Edge, type Node,
   useEdgesState, useNodesState, useReactFlow, ReactFlowProvider,
 } from 'reactflow';
 import 'reactflow/dist/style.css';
-import { RotateCcw, Network, Info } from 'lucide-react';
+import { RotateCcw, Network, Info, ChevronDown } from 'lucide-react';
 import PageHeader from '@/components/navigation/PageHeader';
 import EmptyState from '@/components/common/EmptyState';
 import { useInvestigation } from '@/context/InvestigationContext';
@@ -200,10 +200,47 @@ function getGraphModel(result: InvestigationResult | null): GraphModel | null {
 function makeLayout(model: GraphModel): { nodes: Node[]; edges: Edge[] } {
   const cols: Record<GraphNode['type'], GraphNode[]> = { participant: [], cluster: [], claim: [], url: [] };
   model.graphNodes.forEach((node) => cols[node.type].push(node));
+
+  const columnOrder = (['participant', 'cluster', 'claim', 'url'] as const).filter(
+    (type) => cols[type].length > 0,
+  );
+  const nodeWidth = 192;
+  const subColGap = 228;
+  const groupGap = 280;
+  const yGap = 94;
+  const maxRowsPerParticipantSubCol = 8;
+
+  const columnSlices: Array<{ nodes: GraphNode[]; x: number }> = [];
+  let cursorX = 0;
+
+  columnOrder.forEach((type, colIdx) => {
+    const items = cols[type];
+    if (type === 'participant' && items.length > maxRowsPerParticipantSubCol) {
+      const subColCount = Math.min(3, Math.ceil(items.length / maxRowsPerParticipantSubCol));
+      const perSubCol = Math.ceil(items.length / subColCount);
+      for (let sub = 0; sub < subColCount; sub += 1) {
+        const slice = items.slice(sub * perSubCol, (sub + 1) * perSubCol);
+        if (slice.length > 0) {
+          columnSlices.push({ nodes: slice, x: cursorX });
+          if (sub < subColCount - 1) cursorX += subColGap;
+        }
+      }
+    } else {
+      columnSlices.push({ nodes: items, x: cursorX });
+    }
+    if (colIdx < columnOrder.length - 1) cursorX += groupGap;
+  });
+
+  const maxRows = columnSlices.reduce((max, slice) => Math.max(max, slice.nodes.length), 1);
+  const totalHeight = (maxRows - 1) * yGap;
   const positions = new Map<string, { x: number; y: number }>();
-  const xPositions: Record<GraphNode['type'], number> = { participant: 0, cluster: 300, claim: 620, url: 920 };
-  (['participant', 'cluster', 'claim', 'url'] as const).forEach((type) => {
-    cols[type].forEach((node, index) => positions.set(node.id, { x: xPositions[type], y: index * 100 }));
+
+  columnSlices.forEach(({ nodes: sliceNodes, x }) => {
+    const sliceHeight = (sliceNodes.length - 1) * yGap;
+    const yOffset = Math.round((totalHeight - sliceHeight) / 2);
+    sliceNodes.forEach((node, index) => {
+      positions.set(node.id, { x, y: yOffset + index * yGap });
+    });
   });
 
   const nodes: Node[] = model.graphNodes.map((node) => {
@@ -219,8 +256,10 @@ function makeLayout(model: GraphModel): { nodes: Node[]; edges: Edge[] } {
         color: '#e2e8f0',
         fontSize: 11,
         fontFamily: 'Inter, sans-serif',
+        lineHeight: 1.35,
         padding: 10,
-        width: 200,
+        width: nodeWidth,
+        wordBreak: 'break-word',
         boxShadow: '0 4px 14px -6px rgba(0,0,0,.6)',
       },
     };
@@ -250,21 +289,45 @@ function XrayMapInner() {
   const [nodes, setNodes, onNodesChange] = useNodesState(initial.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initial.edges);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [legendOpen, setLegendOpen] = useState(true);
+  const canvasWrapperRef = useRef<HTMLDivElement | null>(null);
   const { fitView } = useReactFlow();
+
+  const fitGraphToCanvas = useCallback((duration = 250) => {
+    if (!initial.nodes.length) return;
+    window.requestAnimationFrame(() => {
+      fitView({ padding: 0.16, duration });
+    });
+  }, [fitView, initial.nodes.length]);
 
   useEffect(() => {
     setNodes(initial.nodes);
     setEdges(initial.edges);
     setSelectedId(null);
-    if (initial.nodes.length) setTimeout(() => fitView({ padding: 0.15, duration: 300 }), 50);
-  }, [initial, setNodes, setEdges, fitView]);
+    if (initial.nodes.length) {
+      const timer = window.setTimeout(() => fitGraphToCanvas(300), 60);
+      return () => window.clearTimeout(timer);
+    }
+  }, [initial, setNodes, setEdges, fitGraphToCanvas]);
+
+  useEffect(() => {
+    const container = canvasWrapperRef.current;
+    if (!container || typeof ResizeObserver === 'undefined' || !initial.nodes.length) return;
+    const observer = new ResizeObserver(() => {
+      fitGraphToCanvas(0);
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [fitGraphToCanvas, initial.nodes.length]);
 
   const resetView = useCallback(() => {
     setNodes(initial.nodes);
     setEdges(initial.edges);
     setSelectedId(null);
-    if (initial.nodes.length) setTimeout(() => fitView({ padding: 0.15, duration: 400 }), 50);
-  }, [initial, setNodes, setEdges, fitView]);
+    if (initial.nodes.length) {
+      window.setTimeout(() => fitGraphToCanvas(350), 40);
+    }
+  }, [initial, setNodes, setEdges, fitGraphToCanvas]);
 
   const onNodeClick = useCallback((_: React.MouseEvent, node: Node) => {
     setSelectedId(node.id);
@@ -285,7 +348,7 @@ function XrayMapInner() {
   const isUnavailable = investigation && (!model || !hasGraph);
 
   return (
-    <div className="mx-auto max-w-7xl">
+    <div className="mx-auto w-full min-w-0 max-w-7xl">
       <PageHeader
         title="X-ray Map — Behavioural Connections"
         subtitle={model?.synthetic
@@ -294,7 +357,7 @@ function XrayMapInner() {
         breadcrumbs={[{ label: 'Dashboard', to: '/dashboard' }, { label: 'X-ray Map' }]}
         actions={model?.synthetic || hasGraph ? <>
           <span className={getProvenanceBadgeClass(investigation)}>{getProvenanceLabel(investigation)}</span>
-          <button onClick={resetView} className="btn-ghost"><RotateCcw className="h-4 w-4" /> Reset view</button>
+          <button type="button" onClick={resetView} className="btn-ghost"><RotateCcw className="h-4 w-4" /> Reset view</button>
         </> : <span className={getProvenanceBadgeClass(investigation)}>{getProvenanceLabel(investigation)}</span>}
       />
 
@@ -306,53 +369,73 @@ function XrayMapInner() {
           description="This result does not include graph-compatible message, sender, similarity-group, claim, or URL records. No synthetic graph is shown."
         />
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="card relative h-[min(68vh,720px)] min-h-[390px] overflow-hidden sm:min-h-[460px]">
-            <ReactFlow
-              nodes={nodes}
-              edges={edges}
-              onNodesChange={onNodesChange}
-              onEdgesChange={onEdgesChange}
-              onNodeClick={onNodeClick}
-              fitView
-              minZoom={0.25}
-              maxZoom={2}
-              proOptions={{ hideAttribution: true }}
-              nodesDraggable
-              nodesConnectable={false}
-            >
-              <Background color="#1a2a4f" gap={18} />
-              <Controls showInteractive={false} />
-            </ReactFlow>
-            <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-xl border border-navy-700 bg-navy-950/85 p-2.5 backdrop-blur-md sm:left-4 sm:top-4 sm:p-3">
-              <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400"><Network className="h-3.5 w-3.5" /> Legend</p>
-              <ul className="space-y-1.5">
-                {LEGEND.map((item) => <li key={item.label} className="flex items-center gap-2 text-xs text-slate-300"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} /> {item.label}</li>)}
-              </ul>
+        <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="card flex h-[440px] min-w-0 flex-col overflow-hidden sm:h-[520px] lg:h-[min(68vh,700px)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-navy-700/60 bg-navy-950/70 px-3.5 py-2.5 sm:px-4">
+              <button
+                type="button"
+                onClick={() => setLegendOpen((open) => !open)}
+                aria-expanded={legendOpen}
+                className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 transition-colors hover:text-white"
+              >
+                <Network className="h-3.5 w-3.5 text-primary-300" />
+                Legend
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${legendOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {legendOpen && (
+                <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                  {LEGEND.map((item) => (
+                    <li key={item.label} className="flex items-center gap-1.5 text-xs text-slate-300">
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
+                      <span>{item.label}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div ref={canvasWrapperRef} className="relative min-h-0 w-full flex-1">
+              <ReactFlow
+                nodes={nodes}
+                edges={edges}
+                onNodesChange={onNodesChange}
+                onEdgesChange={onEdgesChange}
+                onNodeClick={onNodeClick}
+                onInit={() => fitGraphToCanvas(0)}
+                fitView
+                fitViewOptions={{ padding: 0.16 }}
+                minZoom={0.2}
+                maxZoom={2}
+                proOptions={{ hideAttribution: true }}
+                nodesDraggable
+                nodesConnectable={false}
+              >
+                <Background color="#1a2a4f" gap={18} />
+                <Controls showInteractive={false} />
+              </ReactFlow>
             </div>
           </div>
 
-          <aside className="card max-h-[68vh] min-h-[260px] overflow-y-auto p-5 lg:min-h-0" aria-label="Node detail panel">
+          <aside className="card min-w-0 overflow-x-hidden p-5 lg:h-[min(68vh,700px)] lg:overflow-y-auto" aria-label="Node detail panel">
             {!detail || !selectedNode ? (
-              <div className="flex min-h-[220px] flex-col items-center justify-center gap-2 text-center">
+              <div className="flex min-h-[220px] flex-col items-center justify-center gap-2 text-center lg:h-full">
                 <Network className="h-8 w-8 text-slate-500" />
                 <h2 className="text-sm font-semibold text-white">Select a node</h2>
                 <p className="max-w-[240px] text-xs leading-relaxed text-slate-400">Node details will show only records associated with the selected node.</p>
               </div>
             ) : (
-              <div className="animate-fade-up">
+              <div className="min-w-0 animate-fade-up">
                 <span className="badge" style={{ color: NODE_COLORS[selectedNode.type].border, border: `1px solid ${NODE_COLORS[selectedNode.type].border}55`, backgroundColor: `${NODE_COLORS[selectedNode.type].border}1a` }}>{selectedNode.type}</span>
-                <h2 className="mt-3 break-words text-base font-semibold text-white">{selectedNode.label}</h2>
+                <h2 className="mt-3 break-all text-base font-semibold text-white">{selectedNode.label}</h2>
                 <dl className="mt-3 space-y-2 text-xs">
                   <div className="flex justify-between gap-2 rounded-lg border border-navy-700 bg-navy-850/70 px-3 py-2"><dt className="text-slate-500">Node type</dt><dd className="text-right font-medium text-slate-200">{detail.type}</dd></div>
                   <div className="flex justify-between gap-2 rounded-lg border border-navy-700 bg-navy-850/70 px-3 py-2"><dt className="text-slate-500">Connections</dt><dd className="font-medium text-slate-200">{detail.connections}</dd></div>
                 </dl>
-                <p className="mt-4 flex items-start gap-2 rounded-xl border border-primary-500/30 bg-primary-600/10 p-3 text-xs leading-relaxed text-slate-300"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-300" /> {detail.note}</p>
+                <p className="mt-4 flex items-start gap-2 rounded-xl border border-primary-500/30 bg-primary-600/10 p-3 text-xs leading-relaxed text-slate-300"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-300" /> <span className="min-w-0 break-words">{detail.note}</span></p>
                 {detail.messages.length > 0 && <>
                   <h3 className="mt-4 text-xs font-semibold uppercase tracking-wider text-slate-400">Associated messages and examples</h3>
                   <ul className="mt-2 space-y-2">
                     {detail.messages.map((message, index) => <li key={`${message.sender}-${message.timestamp}-${index}`} className="rounded-xl border border-navy-700 bg-navy-900 p-3">
-                      <p className="text-[11px] text-slate-500"><span className="font-semibold text-slate-300">{message.sender}</span>{message.timestamp && <> · {formatDateTime(message.timestamp)}</>}</p>
+                      <p className="break-words text-[11px] text-slate-500"><span className="font-semibold text-slate-300">{message.sender}</span>{message.timestamp && <> · {formatDateTime(message.timestamp)}</>}</p>
                       {message.claimExample && <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-warning-400">Example associated with claim record · not an attributed verbatim message</p>}
                       <p className="mt-1 break-words text-xs leading-relaxed text-slate-300">{message.content}</p>
                     </li>)}
@@ -362,7 +445,7 @@ function XrayMapInner() {
                   <h3 className="mt-4 text-xs font-semibold uppercase tracking-wider text-slate-400">Associated evidence records</h3>
                   <ul className="mt-2 space-y-2">{detail.evidence.map((record) => <li key={record.id} className="rounded-xl border border-navy-700 bg-navy-900 p-3">
                     <p className="text-[11px] text-slate-500">{record.category} · {formatDateTime(record.timestamp)}</p>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-300">{record.description}</p>
+                    <p className="mt-1 break-words text-xs leading-relaxed text-slate-300">{record.description}</p>
                   </li>)}</ul>
                 </>}
                 {detail.messages.length === 0 && detail.evidence.length === 0 && <p className="mt-4 text-xs text-slate-500">No additional message or evidence records are associated with this node.</p>}
