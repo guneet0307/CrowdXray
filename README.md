@@ -4,7 +4,7 @@
 
 ## Overview
 
-Investment Group Forensics is a backend-based forensic analysis tool designed to examine WhatsApp investment group conversations and identify potentially suspicious patterns, misleading investment claims, and coordinated promotional activity.
+CrowdXray is a backend-based forensic analysis tool designed to examine WhatsApp investment group conversations and identify potentially suspicious patterns, misleading investment claims, and coordinated promotional activity.
 
 The project aims to help users understand how artificial credibility and manufactured social proof may be created in investment communities.
 
